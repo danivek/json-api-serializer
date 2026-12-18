@@ -1607,6 +1607,64 @@ describe('JSONAPISerializer', function() {
   });
 
   describe('deserialize', function() {
+    it('should not pollute Object.prototype with a malicious relationship name', function() {
+      const Serializer = new JSONAPISerializer();
+      Serializer.register('article', {});
+
+      ['__proto__.polluted', 'constructor.prototype.polluted'].forEach((name) => {
+        [{ type: 'x', id: 'PWNED' }, null].forEach((data) => {
+          Serializer.deserialize('article', {
+            data: { type: 'article', id: '1', relationships: { [name]: { data } } },
+          });
+        });
+      });
+
+      expect({}.polluted).to.equal(undefined);
+      expect(Object.prototype).to.not.have.own.property('polluted');
+    });
+
+    it('should not pollute Object.prototype with a malicious relationship name and included data', function() {
+      const Serializer = new JSONAPISerializer();
+      Serializer.register('article', {});
+      Serializer.register('people', {});
+
+      Serializer.deserialize('article', {
+        data: {
+          type: 'article',
+          id: '1',
+          relationships: { '__proto__.polluted': { data: { type: 'people', id: '1' } } },
+        },
+        included: [{ type: 'people', id: '1' }],
+      });
+
+      expect(Object.prototype).to.not.have.own.property('polluted');
+    });
+
+    it('should keep a relationship named constructor', function() {
+      const Serializer = new JSONAPISerializer();
+      Serializer.register('article', {});
+
+      const deserializedData = Serializer.deserialize('article', {
+        data: { type: 'article', id: '1', relationships: { constructor: { data: { type: 'people', id: '5' } } } },
+      });
+
+      expect(deserializedData).to.have.own.property('constructor', '5');
+    });
+
+    it('should not change the prototype of the result with a "__proto__" attribute', function() {
+      const Serializer = new JSONAPISerializer();
+      Serializer.register('article', {});
+
+      const deserializedData = Serializer.deserialize(
+        'article',
+        JSON.parse('{"data":{"type":"article","id":"1","attributes":{"__proto__":{"isAdmin":true},"title":"t"}}}'),
+      );
+
+      expect(Object.getPrototypeOf(deserializedData)).to.equal(Object.prototype);
+      expect(deserializedData.isAdmin).to.equal(undefined);
+      expect(deserializedData).to.deep.equal({ id: '1', title: 't' });
+    });
+
     it('should deserialize data with relationships', function(done) {
       const Serializer = new JSONAPISerializer();
       Serializer.register('articles', {});
