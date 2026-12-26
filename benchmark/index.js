@@ -135,6 +135,14 @@ const commentSchema = {
 serializer.register('comment', 'only-body', commentSchema);
 serializerConvert.register('comment', 'only-body', commentSchema);
 
+// Document with many included resources
+const largeData = Array.from({ length: 1000 }, (_, i) => ({
+  ...data[0],
+  id: `${i}`,
+  author: { ...data[0].author, id: `${i}` },
+}));
+const largeSerialized = serializer.serialize('article', largeData, { count: 1000 });
+
 let serialized;
 let serializedConvert;
 
@@ -188,6 +196,9 @@ suite
   })
   .add('deserialize', () => {
     serializer.deserialize('article', serialized);
+  })
+  .add('deserialize with 1000 included authors', () => {
+    serializer.deserialize('article', largeSerialized);
   })
   .add('deserializeConvertCase', () => {
     serializerConvert.deserialize('article', serializedConvert);

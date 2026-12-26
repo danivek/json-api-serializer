@@ -1,8 +1,31 @@
 const { expect } = require('chai');
 
-const { set, toCamelCase, toSnakeCase, toKebabCase } = require('../../lib/helpers');
+const { get, set, toCamelCase, toSnakeCase, toKebabCase } = require('../../lib/helpers');
 
 describe('Helpers', () => {
+  describe('get', () => {
+    const object = { a: { b: [{ c: 1 }] }, simple: 2, empty: null };
+
+    it('should get a value by path', () => {
+      expect(get(object, 'simple')).to.equal(2);
+      expect(get(object, 'a.b[0].c')).to.equal(1);
+      expect(get(object, 'a,b,0,c')).to.equal(1);
+    });
+
+    it('should return the default value when the path does not exist', () => {
+      expect(get(object, 'missing', 'default')).to.equal('default');
+      expect(get(object, 'a.missing.c', 'default')).to.equal('default');
+      expect(get(object, '', 'default')).to.equal('default');
+      expect(get(undefined, 'simple', 'default')).to.equal('default');
+      expect(get(undefined, 'a.b', 'default')).to.equal('default');
+    });
+
+    it('should return null when the path reaches a null value', () => {
+      expect(get(object, 'empty', 'default')).to.equal(null);
+      expect(get(object, 'empty.b', 'default')).to.equal(null);
+    });
+  });
+
   describe('set', () => {
     it('should do nothing if it is not an object', () => {
       const object = 1;

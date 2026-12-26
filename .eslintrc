@@ -16,6 +16,8 @@
     "prettier/prettier": ["error", { "singleQuote": true, "printWidth": 100 }],
     "no-underscore-dangle": 0,
     "no-param-reassign": 0,
-    "class-methods-use-this": 0
+    "class-methods-use-this": 0,
+    "jsdoc/reject-function-type": 0,
+    "jsdoc/require-throws-type": 0
   }
 }
