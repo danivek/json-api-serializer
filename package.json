@@ -15,7 +15,7 @@
   },
   "scripts": {
     "lint": "./node_modules/.bin/eslint .",
-    "test": "./node_modules/.bin/nyc --reporter=lcov --reporter=text --reporter=text-summary ./node_modules/mocha/bin/_mocha -R spec ./test/**/*.js",
+    "test": "./node_modules/.bin/nyc --reporter=lcov --reporter=text --reporter=text-summary ./node_modules/mocha/bin/mocha.js -R spec ./test/**/*.js",
     "coveralls": "cat ./coverage/lcov.info | node ./node_modules/coveralls/bin/coveralls.js",
     "bench": "node benchmark/index.js"
   },
@@ -35,17 +35,17 @@
   "devDependencies": {
     "benchmark": "^2.1.4",
     "bson-objectid": "^2.0.1",
-    "chai": "^4.1.2",
+    "chai": "^6.3.0",
     "coveralls": "^3.1.1",
-    "eslint": "^8.10.0",
+    "eslint": "^8.57.1",
     "eslint-config-airbnb-base": "^15.0.0",
-    "eslint-config-prettier": "^9.0.0",
-    "eslint-plugin-import": "^2.25.4",
-    "eslint-plugin-jsdoc": "^46.9.0",
-    "eslint-plugin-prettier": "^5.0.1",
-    "mocha": "^10.2.0",
-    "nyc": "^15.1.0",
-    "prettier": "^3.1.0"
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-import": "^2.32.0",
+    "eslint-plugin-jsdoc": "^63.3.3",
+    "eslint-plugin-prettier": "^5.5.7",
+    "mocha": "^12.0.3",
+    "nyc": "^18.0.0",
+    "prettier": "^3.10.3"
   },
   "dependencies": {
     "setimmediate": "^1.0.5"
