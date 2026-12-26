@@ -3229,8 +3229,12 @@ describe('JSONAPISerializer', function() {
 
   describe('async time slices', function() {
     const { now } = Date;
+    const performanceDescriptor = Object.getOwnPropertyDescriptor(global, 'performance');
     afterEach(() => {
       Date.now = now;
+      if (performanceDescriptor) {
+        Object.defineProperty(global, 'performance', performanceDescriptor);
+      }
       if (typeof performance !== 'undefined') {
         delete performance.now; // Remove the stub: the original method is on the prototype
       }
@@ -3267,6 +3271,17 @@ describe('JSONAPISerializer', function() {
           .then(() => {
             expect(tickCounter.ticks).to.be.at.least(10);
           });
+      });
+
+      it(`should yield in ${method} when performance is not available (Node.js < 16)`, () => {
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('articles', { [hook]: block(2) });
+        const tickCounter = new TickCounter(100);
+        delete global.performance;
+
+        return Serializer[method]('articles', data).then(() => {
+          expect(tickCounter.ticks).to.be.at.least(10);
+        });
       });
 
       it(`should yield in ${method} when the system clock does not advance`, () => {
