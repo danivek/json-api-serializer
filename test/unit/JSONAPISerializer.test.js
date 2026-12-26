@@ -9,6 +9,17 @@ const TickCounter = require('../helpers/tick-counter');
 const JSONAPISerializer = require('../../');
 const validator = require('../../lib/validator');
 
+// Block with a clock that the tests do not stub
+const block = (ms) => (data) => {
+  const start = process.hrtime();
+  let elapsed;
+  do {
+    const [seconds, nanoseconds] = process.hrtime(start);
+    elapsed = seconds * 1e3 + nanoseconds / 1e6;
+  } while (elapsed < ms);
+  return data;
+};
+
 describe('JSONAPISerializer', function() {
   describe('register', function() {
     it('should register an empty schema with the \'default\' schema name and default options', function(done) {
@@ -1469,11 +1480,25 @@ describe('JSONAPISerializer', function() {
         })
     );
 
-    it('should serialize each array item on next tick', () => {
+    it('should yield after each item that takes longer than a time slice', () => {
+      const slowSerializer = new JSONAPISerializer();
+      slowSerializer.register('articles', {
+        beforeSerialize: block(3)
+      });
       const tickCounter = new TickCounter(5);
-      return Serializer.serializeAsync('articles', dataArray)
+      return slowSerializer.serializeAsync('articles', dataArray)
         .then(() => {
-          expect(tickCounter.ticks).to.eql(4);
+          expect(tickCounter.ticks).to.eql(3);
+        })
+    });
+
+    it('should serialize several fast items in the same tick', () => {
+      const manyItems = Array.from({ length: 1000 }, (_, i) => ({ id: `${i}`, title: 'Article' }));
+      const tickCounter = new TickCounter(1000);
+      return Serializer.serializeAsync('articles', manyItems)
+        .then((result) => {
+          expect(result.data.map(({ id }) => id)).to.eql(manyItems.map(({ id }) => id));
+          expect(tickCounter.ticks).to.be.below(1000);
         })
     });
 
@@ -1607,6 +1632,79 @@ describe('JSONAPISerializer', function() {
   });
 
   describe('deserialize', function() {
+    // A small list uses a linear search, a large list uses an index
+    [0, 200].forEach((fillerCount) => {
+      const filler = Array.from({ length: fillerCount }, (_, i) => ({ type: 'filler', id: `${i}` }));
+
+      const deserializeWithIncluded = (included) => {
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('article', { relationships: { author: { type: 'people' } } });
+        Serializer.register('people', {});
+
+        return Serializer.deserialize('article', {
+          data: {
+            type: 'article',
+            id: '1',
+            relationships: { author: { data: { type: 'people', id: '1' } } },
+          },
+          included: [...filler, ...included],
+        });
+      };
+
+      it(`should use the first included resource when an identifier is duplicated (${fillerCount} other resources)`, function() {
+        const deserialized = deserializeWithIncluded([
+          { type: 'people', id: '1', attributes: { name: 'first' } },
+          { type: 'people', id: '1', attributes: { name: 'second' } },
+        ]);
+
+        expect(deserialized.author).to.deep.equal({ id: '1', name: 'first' });
+      });
+
+      it(`should compare type and id strictly when it looks for an included resource (${fillerCount} other resources)`, function() {
+        const deserialized = deserializeWithIncluded([
+          { type: 'people', id: 1, attributes: { name: 'number id' } },
+          { type: 'tag', id: '1', attributes: { name: 'other type' } },
+        ]);
+
+        expect(deserialized.author).to.equal('1');
+      });
+
+      it(`should ignore a null entry after the included resource (${fillerCount} other resources)`, function() {
+        const deserialized = deserializeWithIncluded([
+          { type: 'people', id: '1', attributes: { name: 'first' } },
+          null,
+        ]);
+
+        expect(deserialized.author).to.deep.equal({ id: '1', name: 'first' });
+      });
+
+      it(`should find a resource that a hook adds to the included resources (${fillerCount} other resources)`, function() {
+        const included = [...filler, { type: 'people', id: '1' }];
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('article', {
+          relationships: { author: { type: 'people' } },
+          afterDeserialize: (data) => {
+            if (data.id === '1') {
+              included.push({ type: 'people', id: '2', attributes: { name: 'added' } });
+            }
+            return data;
+          },
+        });
+        Serializer.register('people', {});
+
+        const deserialized = Serializer.deserialize('article', {
+          data: ['1', '2'].map((id) => ({
+            type: 'article',
+            id,
+            relationships: { author: { data: { type: 'people', id } } },
+          })),
+          included,
+        });
+
+        expect(deserialized[1].author).to.deep.equal({ id: '2', name: 'added' });
+      });
+    });
+
     it('should not pollute Object.prototype with a malicious relationship name', function() {
       const Serializer = new JSONAPISerializer();
       Serializer.register('article', {});
@@ -2924,11 +3022,25 @@ describe('JSONAPISerializer', function() {
       })
     );
 
-    it('should deserialize each array item on next tick', () => {
+    it('should yield after each item that takes longer than a time slice', () => {
+      const slowSerializer = new JSONAPISerializer();
+      slowSerializer.register('articles', {
+        afterDeserialize: block(3)
+      });
       const tickCounter = new TickCounter(5);
-      return Serializer.deserializeAsync('articles', dataArray)
+      return slowSerializer.deserializeAsync('articles', dataArray)
         .then(() => {
-          expect(tickCounter.ticks).to.eql(4);
+          expect(tickCounter.ticks).to.eql(3);
+        })
+    });
+
+    it('should deserialize several fast items in the same tick', () => {
+      const manyItems = Array.from({ length: 1000 }, (_, i) => ({ type: 'articles', id: `${i}` }));
+      const tickCounter = new TickCounter(1000);
+      return Serializer.deserializeAsync('articles', { data: manyItems })
+        .then((result) => {
+          expect(result.map(({ id }) => id)).to.eql(manyItems.map(({ id }) => id));
+          expect(tickCounter.ticks).to.be.below(1000);
         })
     });
 
@@ -3112,6 +3224,61 @@ describe('JSONAPISerializer', function() {
       expect(deserializedData).to.not.have.property('id');
       expect(deserializedData).to.have.property('title').to.eql('JSON API paints my bikeshed!');
       done();
+    });
+  });
+
+  describe('async time slices', function() {
+    const { now } = Date;
+    afterEach(() => {
+      Date.now = now;
+      if (typeof performance !== 'undefined') {
+        delete performance.now; // Remove the stub: the original method is on the prototype
+      }
+    });
+
+    const items = Array.from({ length: 10 }, (_, i) => ({ type: 'articles', id: `${i}` }));
+
+    [
+      ['serializeAsync', 'beforeSerialize', items],
+      ['deserializeAsync', 'afterDeserialize', { data: items }],
+    ].forEach(([method, hook, data]) => {
+      it(`should share the time slice between concurrent ${method} calls`, () => {
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('articles', { [hook]: block(0.3) });
+        const tickCounter = new TickCounter(100);
+
+        // With 10 calls, each call has 0.1 ms per tick: only one item
+        return Promise.all(items.map(() => Serializer[method]('articles', data))).then(() => {
+          expect(tickCounter.ticks).to.be.at.least(10);
+        });
+      });
+
+      it(`should yield in ${method} when no clock advances`, function() {
+        if (typeof performance === 'undefined') {
+          this.skip(); // Node.js < 16
+        }
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('articles', {});
+        const manyItems = Array.from({ length: 5000 }, (_, i) => ({ type: 'articles', id: `${i}` }));
+        const tickCounter = new TickCounter(100);
+        performance.now = () => 0;
+
+        return Serializer[method]('articles', method === 'serializeAsync' ? manyItems : { data: manyItems })
+          .then(() => {
+            expect(tickCounter.ticks).to.be.at.least(10);
+          });
+      });
+
+      it(`should yield in ${method} when the system clock does not advance`, () => {
+        const Serializer = new JSONAPISerializer();
+        Serializer.register('articles', { [hook]: block(2) });
+        const tickCounter = new TickCounter(100);
+        Date.now = () => 0;
+
+        return Serializer[method]('articles', data).then(() => {
+          expect(tickCounter.ticks).to.be.at.least(10);
+        });
+      });
     });
   });
 
@@ -3441,6 +3608,13 @@ describe('JSONAPISerializer', function() {
       'normal-property': 'normalProperty',
       'null-property': null
     }]);
+  });
+
+  it('should convert keys that exist on Object.prototype', function() {
+    const jsonapiSerializer = new JSONAPISerializer();
+    const converted = jsonapiSerializer._convertCase({ toString: 'test' }, 'kebab-case');
+
+    expect(converted).to.deep.equal({ 'to-string': 'test' });
   });
 
   it('should convert an object to kebab-case', function() {

@@ -685,21 +685,22 @@ Serializer.register('translation', {
 ```bash
 Platform info:
 ==============
-Darwin 21.6.0 x64
-Node.JS: 20.9.0
-V8: 11.3.244.8-node.16
-Intel(R) Core(TM) i7-4770HQ CPU @ 2.20GHz × 8
+Darwin 27.2.0 arm64
+Node.JS: 26.15.1
+V8: 14.6.202.34-node.59
+Apple M3 Pro × 12
 
 Suite:
 ==============
-serializeAsync x 17,846 ops/sec ±1.38% (79 runs sampled)
-serialize x 147,769 ops/sec ±0.54% (93 runs sampled)
-serializeConvertCase x 111,373 ops/sec ±0.72% (96 runs sampled)
-deserializeAsync x 20,925 ops/sec ±1.39% (78 runs sampled)
-deserialize x 271,116 ops/sec ±0.32% (95 runs sampled)
-deserializeConvertCase x 109,091 ops/sec ±0.32% (96 runs sampled)
-serializeError x 105,983 ops/sec ±0.71% (93 runs sampled)
-serializeError with a JSON API error object x 7,431,126 ops/sec ±0.47% (92 runs sampled)
+serializeAsync x 65,914 ops/sec ±0.52% (88 runs sampled)
+serialize x 442,972 ops/sec ±0.21% (99 runs sampled)
+serializeConvertCase x 343,471 ops/sec ±0.20% (98 runs sampled)
+deserializeAsync x 73,062 ops/sec ±0.16% (91 runs sampled)
+deserialize x 878,173 ops/sec ±0.22% (99 runs sampled)
+deserialize with 1000 included authors x 781 ops/sec ±0.27% (96 runs sampled)
+deserializeConvertCase x 346,889 ops/sec ±0.87% (100 runs sampled)
+serializeError x 1,236,164 ops/sec ±0.31% (99 runs sampled)
+serializeError with a JSON API error object x 19,336,951 ops/sec ±0.48% (97 runs sampled)
 ```
 
 ## License

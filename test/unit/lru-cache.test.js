@@ -90,6 +90,16 @@ describe('LRU Cache', function () {
     expect(lru.get(2)).to.equal(2);
   });
 
+  it('should support keys that exist on Object.prototype', function () {
+    const lru = new LRU(5);
+
+    ['toString', 'constructor', '__proto__'].forEach((key) => {
+      expect(lru.get(key)).to.equal(undefined);
+      lru.set(key, 'value');
+      expect(lru.get(key)).to.equal('value');
+    });
+  });
+
   it('should reset a nodes value if it already exists', function () {
     const lru = new LRU(5);
     lru.set(1, 1);
